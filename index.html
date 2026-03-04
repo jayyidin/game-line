@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Ikuti Garis - 30 Level</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Mencegah layar bergeser saat anak menggeser di atas kanvas dengan jari */
+        canvas {
+            touch-action: none; 
+        }
+    </style>
+</head>
+<body class="bg-green-50 font-sans text-gray-800 min-h-screen flex flex-col items-center py-10 px-4">
+
+    <!-- HEADER -->
+    <div class="text-center mb-6">
+        <h1 class="text-4xl font-extrabold text-green-700 mb-2">✨ Game Ikuti Garis ✨</h1>
+        <p class="text-lg text-green-600">Bermain 30 Level bersama Friday!</p>
+    </div>
+
+    <!-- AREA GAME -->
+    <div class="w-full max-w-3xl bg-white rounded-3xl shadow-xl p-6 relative overflow-hidden border-4 border-green-200" id="game-container">
+        
+        <!-- LAYAR UTAMA (START) -->
+        <div id="start-screen" class="text-center py-20 flex flex-col items-center">
+            <div class="text-6xl mb-6">🕌 🌳 📖 🌙</div>
+            <h2 class="text-2xl font-bold mb-4">Selamat Datang Adik-Adik!</h2>
+            <p class="mb-8 text-gray-600">KLIK dan TAHAN mouse-mu untuk mengikuti garis sampai ujung. Ada 30 tantangan yang menunggumu!</p>
+            <button onclick="startGame()" class="bg-green-500 hover:bg-green-600 text-white text-2xl font-bold py-4 px-10 rounded-full shadow-lg transform transition hover:scale-105">
+                Mulai Bermain 🚀
+            </button>
+        </div>
+
+        <!-- LAYAR BERMAIN -->
+        <div id="game-screen" class="hidden flex-col w-full h-full">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="level-title" class="text-xl font-bold text-gray-700">Level 1</h2>
+                <span id="level-counter" class="bg-green-100 text-green-800 py-1 px-4 rounded-full font-bold">
+                    Level 1 / 30
+                </span>
+            </div>
+            <p id="level-instruction" class="text-center text-lg mb-4 font-medium">Klik dan tahan mouse-mu!</p>
+            
+            <div class="w-full bg-gray-50 rounded-2xl border-2 border-dashed border-gray-300 relative h-[500px]">
+                <canvas id="game-canvas" class="w-full h-full cursor-crosshair"></canvas>
+            </div>
+        </div>
+
+        <!-- LAYAR LEVEL SELESAI -->
+        <div id="level-won-screen" class="hidden text-center py-20 flex-col items-center animate-bounce">
+            <div class="text-7xl mb-4">🌟🎉🌟</div>
+            <h2 class="text-3xl font-bold text-green-600 mb-2">Bagus Sekali!</h2>
+            <p class="text-xl mb-8">Kamu berhasil mengikuti garisnya!</p>
+            <button onclick="nextLevel()" class="bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-3 px-8 rounded-full shadow-lg">
+                Lanjut Level Berikutnya ➡️
+            </button>
+        </div>
+
+        <!-- LAYAR TAMAT (GAME WON) -->
+        <div id="game-won-screen" class="hidden text-center py-16 flex-col items-center">
+            <div class="text-8xl mb-4">🏆🎊</div>
+            <h2 class="text-4xl font-extrabold text-green-600 mb-4">Alhamdulillah!</h2>
+            <p class="text-xl mb-2">Kamu sudah menyelesaikan 30 LEVEL!</p>
+            <p class="text-lg text-gray-500 mb-8">Tanganmu sudah sangat hebat menggunakan mouse!</p>
+            <button onclick="restartGame()" class="bg-purple-500 hover:bg-purple-600 text-white text-xl font-bold py-3 px-8 rounded-full shadow-lg">
+                Main Lagi 🔄
+            </button>
+        </div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div class="mt-8 text-center text-gray-500 text-sm">
+        <p>Dibuat khusus untuk anak kelas 1 SD. 😊</p>
+    </div>
+
+    <!-- LOGIKA JAVASCRIPT -->
+    <script>
+        // === GENERATOR 30 LEVEL ===
+        const THEMES = [
+            { title: "Islam", startEmoji: "⭐", endEmoji: "🌙", color: "#FBBF24" },
+            { title: "Lingkungan", startEmoji: "💧", endEmoji: "🌱", color: "#34D399" },
+            { title: "Ramadan", startEmoji: "🚶", endEmoji: "🕌", color: "#60A5FA" },
+            { title: "Al-Quran", startEmoji: "🤲", endEmoji: "📖", color: "#A78BFA" }
+        ];
+
+        // 10 Pola dasar jalur
+        const PATTERNS = [
+            [{x:0.1, y:0.5}, {x:0.9, y:0.5}], // 1: Lurus
+            [{x:0.1, y:0.2}, {x:0.5, y:0.8}, {x:0.9, y:0.2}], // 2: V-Shape
+            [{x:0.1, y:0.8}, {x:0.1, y:0.2}, {x:0.5, y:0.8}, {x:0.9, y:0.2}, {x:0.9, y:0.8}], // 3: N-Shape
+            [{x:0.1, y:0.2}, {x:0.3, y:0.8}, {x:0.5, y:0.4}, {x:0.7, y:0.8}, {x:0.9, y:0.2}], // 4: W-Shape
+            [{x:0.1, y:0.2}, {x:0.1, y:0.8}, {x:0.9, y:0.8}, {x:0.9, y:0.2}], // 5: Kotak Bawah
+            [{x:0.1, y:0.2}, {x:0.9, y:0.2}, {x:0.9, y:0.5}, {x:0.1, y:0.5}, {x:0.1, y:0.8}, {x:0.9, y:0.8}], // 6: Ular S
+            [{x:0.1, y:0.9}, {x:0.1, y:0.7}, {x:0.4, y:0.7}, {x:0.4, y:0.4}, {x:0.7, y:0.4}, {x:0.7, y:0.1}, {x:0.9, y:0.1}], // 7: Tangga
+            [{x:0.1, y:0.1}, {x:0.9, y:0.1}, {x:0.9, y:0.9}, {x:0.3, y:0.9}, {x:0.3, y:0.4}, {x:0.7, y:0.4}], // 8: Melingkar
+            [{x:0.1, y:0.5}, {x:0.2, y:0.2}, {x:0.4, y:0.8}, {x:0.6, y:0.2}, {x:0.8, y:0.8}, {x:0.9, y:0.5}], // 9: Zig-zag
+            [{x:0.1, y:0.8}, {x:0.1, y:0.3}, {x:0.3, y:0.3}, {x:0.3, y:0.8}, {x:0.6, y:0.8}, {x:0.6, y:0.3}, {x:0.8, y:0.3}, {x:0.8, y:0.8}] // 10: Benteng
+        ];
+
+        const LEVELS = [];
+        for (let i = 0; i < 30; i++) {
+            let theme = THEMES[i % THEMES.length];
+            let basePattern = PATTERNS[i % PATTERNS.length];
+            
+            // Tingkat kesulitan bertambah setiap 10 level
+            let difficultyCycle = Math.floor(i / 10); 
+            // Radius kuas mengecil (lebih susah): 35 -> 25 -> 15
+            let brushRadius = 35 - (difficultyCycle * 10); 
+
+            // Putar posisi garis di siklus yang berbeda agar tidak bosan
+            let waypoints = basePattern.map(p => {
+                if (difficultyCycle === 1) return { x: 1 - p.x, y: p.y }; // Balik Kiri-Kanan
+                if (difficultyCycle === 2) return { x: p.x, y: 1 - p.y }; // Balik Atas-Bawah
+                return { x: p.x, y: p.y }; // Normal
+            });
+
+            LEVELS.push({
+                id: i + 1,
+                title: `Tema: ${theme.title}`,
+                instruction: difficultyCycle === 0 ? "Klik dan TAHAN mouse-mu ke ujung garis!" 
+                           : difficultyCycle === 1 ? "Garisnya mengecil, ayo lebih fokus!" 
+                           : "Tantangan Master! Jangan sampai meleset!",
+                startEmoji: theme.startEmoji,
+                endEmoji: theme.endEmoji,
+                color: theme.color,
+                waypoints: waypoints,
+                brushRadius: brushRadius
+            });
+        }
+
+        // === STATE GAME ===
+        let currentLevelIndex = 0;
+        let isDragging = false;
+        let pathPoints = [];
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Fungsi bantuan untuk membuat banyak titik di antara rute
+        function generatePathPoints(waypoints, numPoints = 80) {
+            let points = [];
+            for (let i = 0; i < waypoints.length - 1; i++) {
+                let p1 = waypoints[i];
+                let p2 = waypoints[i + 1];
+                for (let j = 0; j < numPoints; j++) {
+                    points.push({
+                        x: p1.x + (p2.x - p1.x) * (j / numPoints),
+                        y: p1.y + (p2.y - p1.y) * (j / numPoints),
+                        collected: false
+                    });
+                }
+            }
+            points.push({ ...waypoints[waypoints.length - 1], collected: false });
+            return points;
+        }
+
+        // === KONTROL TAMPILAN ===
+        function showScreen(screenId) {
+            ['start-screen', 'game-screen', 'level-won-screen', 'game-won-screen'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === screenId) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+        }
+
+        function startGame() {
+            currentLevelIndex = 0;
+            loadLevel();
+        }
+
+        function nextLevel() {
+            currentLevelIndex++;
+            loadLevel();
+        }
+
+        function restartGame() {
+            currentLevelIndex = 0;
+            loadLevel();
+        }
+
+        function loadLevel() {
+            showScreen('game-screen');
+            isDragging = false;
+            
+            const level = LEVELS[currentLevelIndex];
+            document.getElementById('level-title').innerText = level.title;
+            document.getElementById('level-counter').innerText = `Level ${level.id} / 30`;
+            document.getElementById('level-instruction').innerText = level.instruction;
+            
+            pathPoints = generatePathPoints(level.waypoints);
+            resizeCanvas();
+        }
+
+        // === LOGIKA CANVAS ===
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            drawCanvas();
+        }
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('game-screen').classList.contains('hidden')) {
+                resizeCanvas();
+            }
+        });
+
+        function drawCanvas() {
+            const width = canvas.width;
+            const height = canvas.height;
+            const level = LEVELS[currentLevelIndex];
+
+            ctx.clearRect(0, 0, width, height);
+            if (pathPoints.length === 0) return;
+
+            // 1. Gambar latar belakang (putus-putus)
+            ctx.beginPath();
+            ctx.moveTo(pathPoints[0].x * width, pathPoints[0].y * height);
+            for (let i = 1; i < pathPoints.length; i++) {
+                ctx.lineTo(pathPoints[i].x * width, pathPoints[i].y * height);
+            }
+            ctx.strokeStyle = '#E5E7EB';
+            ctx.lineWidth = 40;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.setLineDash([10, 20]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 2. Gambar garis yang sudah dilewati
+            ctx.beginPath();
+            let drawing = false;
+            for (let i = 0; i < pathPoints.length; i++) {
+                const p = pathPoints[i];
+                const px = p.x * width;
+                const py = p.y * height;
+
+                if (p.collected) {
+                    if (!drawing) {
+                        ctx.beginPath();
+                        ctx.moveTo(px, py);
+                        drawing = true;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                } else {
+                    if (drawing) {
+                        ctx.strokeStyle = level.color;
+                        ctx.lineWidth = 30;
+                        ctx.lineCap = 'round';
+                        ctx.stroke();
+                        drawing = false;
+                    }
+                }
+            }
+            if (drawing) {
+                ctx.strokeStyle = level.color;
+                ctx.lineWidth = 30;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            // 3. Gambar Emoji Awal dan Akhir
+            ctx.font = '40px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const startP = pathPoints[0];
+            const endP = pathPoints[pathPoints.length - 1];
+            ctx.fillText(level.startEmoji, startP.x * width, startP.y * height);
+            ctx.fillText(level.endEmoji, endP.x * width, endP.y * height);
+        }
+
+        // === EVENT LISTENER MOUSE & TOUCH ===
+        function handleDown(e) {
+            e.preventDefault(); // Mencegah scrolling
+            isDragging = true;
+            handleMove(e);
+        }
+
+        function handleUp(e) {
+            if(e) e.preventDefault();
+            isDragging = false;
+            
+            // Cek persentase, jika gagal sampai ujung, HAPUS garisnya
+            let collected = pathPoints.filter(p => p.collected).length;
+            if (collected / pathPoints.length < 0.95) {
+                pathPoints.forEach(p => p.collected = false);
+                drawCanvas();
+            }
+        }
+
+        function handleMove(e) {
+            if (!isDragging) return;
+            if(e) e.preventDefault();
+
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const mouseX = clientX - rect.left;
+            const mouseY = clientY - rect.top;
+            const width = canvas.width;
+            const height = canvas.height;
+            const radius = LEVELS[currentLevelIndex].brushRadius;
+
+            let pointsCollected = 0;
+
+            pathPoints.forEach(p => {
+                const px = p.x * width;
+                const py = p.y * height;
+                const distance = Math.sqrt(Math.pow(px - mouseX, 2) + Math.pow(py - mouseY, 2));
+
+                if (distance < radius) {
+                    p.collected = true;
+                }
+                if (p.collected) pointsCollected++;
+            });
+
+            drawCanvas();
+
+            // Cek Menang
+            if (pointsCollected / pathPoints.length > 0.95) {
+                isDragging = false;
+                setTimeout(() => {
+                    if (currentLevelIndex < LEVELS.length - 1) {
+                        showScreen('level-won-screen');
+                    } else {
+                        showScreen('game-won-screen');
+                    }
+                }, 200);
+            }
+        }
+
+        // Pasang pendengar kejadian (Event Listeners)
+        canvas.addEventListener('mousedown', handleDown);
+        canvas.addEventListener('mouseup', handleUp);
+        canvas.addEventListener('mouseleave', handleUp);
+        canvas.addEventListener('mousemove', handleMove);
+
+        canvas.addEventListener('touchstart', handleDown, { passive: false });
+        canvas.addEventListener('touchend', handleUp, { passive: false });
+        canvas.addEventListener('touchcancel', handleUp, { passive: false });
+        canvas.addEventListener('touchmove', handleMove, { passive: false });
+
+    </script>
+</body>
+</html>
